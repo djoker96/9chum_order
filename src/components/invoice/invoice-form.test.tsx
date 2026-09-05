@@ -112,6 +112,61 @@ describe("InvoiceForm product selectors", () => {
     expect(screen.getAllByRole("option")[0]).toHaveClass("min-h-10", "text-sm")
   })
 
+  it("shows a success modal after creating an invoice and resets for a new order", async () => {
+    const invoice = {
+      id: "invoice-created",
+      invoiceNumber: "HD-21082026-0001",
+      customerName: "Khách mới",
+      phone: "0900000001",
+      address: "Hà Nội",
+      warehouse: null,
+      paymentMethod: "BANK_TRANSFER",
+      shippingMethod: "FREE",
+      shippingFee: 0,
+      subtotal: 242000,
+      discountType: "PERCENTAGE",
+      discountValue: 0,
+      discountAmount: 0,
+      total: 242000,
+      note: null,
+      issueInvoice: false,
+      companyName: null,
+      invoiceAddress: null,
+      invoiceEmail: null,
+      status: "CONFIRMED",
+      createdAt: "2026-08-21T00:00:00.000Z",
+      items: [{ id: "item-created", productId: "tao-700", productName: "Rượu táo mèo", volume: "700 ml", concentration: "25", unitPrice: 242000, quantity: 1, lineTotal: 242000 }],
+    }
+    fetchMock.mockImplementation((url: string, options?: RequestInit) => {
+      if (url === "/api/invoices" && options?.method === "POST") return Promise.resolve(response({ success: true, data: { invoice } }))
+      return Promise.resolve(response({ success: true, data: { products } }))
+    })
+
+    render(<InvoiceForm />)
+
+    const productRow = await waitFor(() => {
+      const row = document.querySelector(".product-row")
+      if (!(row instanceof HTMLElement)) throw new Error("Product row is not rendered yet")
+      return row
+    })
+    fireEvent.change(screen.getByLabelText("Tên khách hàng"), { target: { value: "Khách mới" } })
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0900000001" } })
+    fireEvent.change(screen.getByLabelText("Địa chỉ giao hàng"), { target: { value: "Hà Nội" } })
+    chooseOption(within(productRow).getByRole("combobox", { name: "Tên sản phẩm" }), "Rượu táo mèo")
+    chooseOption(within(productRow).getByRole("combobox", { name: "Thể tích" }), "700 ml")
+    chooseOption(within(productRow).getByRole("combobox", { name: "Nồng độ" }), "25")
+    fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }))
+
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByRole("heading", { name: "Tạo đơn hoàn tất" })).toBeVisible()
+    expect(dialog).toHaveTextContent("HD-21082026-0001")
+    expect(within(dialog).getByRole("button", { name: "Xem chi tiết" })).toHaveAttribute("href", "/invoices/invoice-created")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo đơn mới" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(screen.getByLabelText("Tên khách hàng")).toHaveValue("")
+  })
+
   it("loads an existing invoice and saves it through PATCH", async () => {
     const invoice = {
       id: "invoice-1",
@@ -167,10 +222,18 @@ describe("InvoiceForm product selectors", () => {
     })
 
     expect(await screen.findByText("Đã cập nhật")).toBeVisible()
+    const successDialog = screen.getByRole("dialog")
+    expect(within(successDialog).getByRole("heading", { name: "Cập nhật đơn hoàn tất" })).toBeVisible()
+    expect(within(successDialog).getByRole("button", { name: "Xem chi tiết" })).toHaveAttribute("href", "/invoices/invoice-1")
+    expect(within(successDialog).getByRole("button", { name: "Tạo đơn mới" })).toHaveAttribute("href", "/invoices/create")
+    fireEvent.keyDown(document, { key: "Escape", code: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0987654321" } })
     expect(screen.queryByText("Đã cập nhật")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }))
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url, options]) => url === "/api/invoices/invoice-1" && options?.method === "PATCH")).toHaveLength(2))
+    fireEvent.keyDown(document, { key: "Escape", code: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByRole("button", { name: "Thêm sản phẩm" }))
     const newProductRow = document.querySelectorAll(".product-row")[2] as HTMLElement

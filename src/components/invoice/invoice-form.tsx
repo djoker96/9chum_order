@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import { Dialog } from "@base-ui/react/dialog"
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -50,6 +51,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
   const [invoiceInfo, setInvoiceInfo] = useState({ companyName: "", address: "", email: "" })
   const [invoiceNumber, setInvoiceNumber] = useState<string>()
   const [createdInvoice, setCreatedInvoice] = useState<InvoiceRecord | null>(null)
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false)
   const [savedPayload, setSavedPayload] = useState<string | null>(null)
   const [isLoadingProducts, setIsLoadingProducts] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -202,6 +204,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
       setCreatedInvoice(payload.data.invoice)
       setSavedPayload(serializedInvoicePayload)
       setInvoiceNumber(payload.data.invoice.invoiceNumber)
+      setIsSuccessModalOpen(true)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : (invoiceId ? "Không thể cập nhật hóa đơn." : "Không thể tạo hóa đơn."))
     } finally {
@@ -225,6 +228,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
     setInvoiceInfo({ companyName: "", address: "", email: "" })
     setInvoiceNumber(undefined)
     setCreatedInvoice(null)
+    setIsSuccessModalOpen(false)
     setSavedPayload(null)
     setError(null)
   }
@@ -328,6 +332,21 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
           <CardContent className="p-5"><InvoicePreview ref={previewRef} invoice={displayedInvoice} /><InvoiceActions invoice={displayedInvoice} targetRef={previewRef} /><p className="mt-4 text-right text-xs text-muted-foreground">Tổng tạm tính: <strong className="text-sm text-foreground">{formatVnd(displayedInvoice.total)}</strong></p></CardContent>
         </Card>
       </div>
+      {createdInvoice && <Dialog.Root open={isSuccessModalOpen} onOpenChange={setIsSuccessModalOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50" />
+          <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-5 rounded-lg bg-card p-6 text-card-foreground shadow-xl ring-1 ring-foreground/10">
+            <div className="space-y-2">
+              <Dialog.Title className="text-lg font-semibold">{invoiceId ? "Cập nhật đơn hoàn tất" : "Tạo đơn hoàn tất"}</Dialog.Title>
+              <Dialog.Description className="text-sm text-muted-foreground">Đơn hàng {createdInvoice.invoiceNumber} đã được {invoiceId ? "cập nhật" : "tạo"} thành công.</Dialog.Description>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              {invoiceId ? <Dialog.Close nativeButton={false} render={<Link href="/invoices/create" />} className={buttonVariants({ variant: "outline", className: "h-10 w-full sm:w-auto" })}>Tạo đơn mới</Dialog.Close> : <Dialog.Close className={buttonVariants({ variant: "outline", className: "h-10 w-full sm:w-auto" })} onClick={resetForm}>Tạo đơn mới</Dialog.Close>}
+              <Dialog.Close nativeButton={false} render={<Link href={`/invoices/${createdInvoice.id}`} />} className={buttonVariants({ className: "h-10 w-full sm:w-auto" })}>Xem chi tiết</Dialog.Close>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>}
     </main>
   )
 }
