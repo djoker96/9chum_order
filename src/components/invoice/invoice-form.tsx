@@ -33,6 +33,14 @@ function parseNonNegativeInteger(value: string): number {
   return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.trunc(parsedValue)))
 }
 
+async function readApiResponse<T>(response: Response): Promise<T | null> {
+  try {
+    return await response.json() as T
+  } catch {
+    return null
+  }
+}
+
 export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
   const previewRef = useRef<HTMLElement>(null)
   const [products, setProducts] = useState<ProductVariant[]>([])
@@ -65,13 +73,13 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
           fetch("/api/products"),
           invoiceId ? fetch(`/api/invoices/${invoiceId}`) : Promise.resolve(null),
         ])
-        const productsPayload = await productsResponse.json() as { success: boolean; data?: { products: ProductVariant[] }; error?: { message?: string } }
-        if (!productsResponse.ok || !productsPayload.success) throw new Error(productsPayload.error?.message || "Không thể tải sản phẩm.")
+        const productsPayload = await readApiResponse<{ success: boolean; data?: { products: ProductVariant[] }; error?: { message?: string } }>(productsResponse)
+        if (!productsResponse.ok || !productsPayload?.success) throw new Error(productsPayload?.error?.message || "Không thể tải sản phẩm.")
 
         const nextProducts = [...(productsPayload.data?.products ?? [])]
         if (invoiceResponse) {
-          const invoicePayload = await invoiceResponse.json() as { success: boolean; data?: { invoice: InvoiceRecord }; error?: { message?: string } }
-          if (!invoiceResponse.ok || !invoicePayload.success || !invoicePayload.data?.invoice) throw new Error(invoicePayload.error?.message || "Không thể tải hóa đơn.")
+          const invoicePayload = await readApiResponse<{ success: boolean; data?: { invoice: InvoiceRecord }; error?: { message?: string } }>(invoiceResponse)
+          if (!invoiceResponse.ok || !invoicePayload?.success || !invoicePayload.data?.invoice) throw new Error(invoicePayload?.error?.message || "Không thể tải hóa đơn.")
           const invoice = invoicePayload.data.invoice
           for (const item of invoice.items) {
             const productSelectionId = item.productId ?? `invoice-item:${item.id}`
@@ -194,13 +202,13 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
 
     setIsSubmitting(true)
     try {
-      const response = await fetch(invoiceId ? `/api/invoices/${invoiceId}` : "/api/invoices", {
-        method: invoiceId ? "PATCH" : "POST",
+      const response = await fetch(invoiceId ? `/api/invoices/${invoiceId}?action=update` : "/api/invoices", {
+        method: "POST",
         headers: { "content-type": "application/json" },
         body: serializedInvoicePayload,
       })
-      const payload = await response.json() as { success: boolean; data?: { invoice: InvoiceRecord }; error?: { message?: string } }
-      if (!response.ok || !payload.success || !payload.data?.invoice) throw new Error(payload.error?.message || (invoiceId ? "Không thể cập nhật hóa đơn." : "Không thể tạo hóa đơn."))
+      const payload = await readApiResponse<{ success: boolean; data?: { invoice: InvoiceRecord }; error?: { message?: string } }>(response)
+      if (!response.ok || !payload?.success || !payload.data?.invoice) throw new Error(payload?.error?.message || (invoiceId ? "Không thể cập nhật hóa đơn." : "Không thể tạo hóa đơn."))
       setCreatedInvoice(payload.data.invoice)
       setSavedPayload(serializedInvoicePayload)
       setInvoiceNumber(payload.data.invoice.invoiceNumber)

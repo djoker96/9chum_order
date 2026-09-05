@@ -6,6 +6,15 @@ function response(payload: unknown, ok = true): Response {
   return { ok, json: async () => payload } as Response
 }
 
+function htmlResponse(status = 405): Response {
+  return {
+    ok: false,
+    status,
+    headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+    json: async () => { throw new SyntaxError(`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`) },
+  } as unknown as Response
+}
+
 function chooseOpenOption(optionName: string): void {
   const option = screen.getByRole("option", { name: optionName })
   fireEvent.pointerDown(option, { pointerType: "mouse" })
@@ -167,7 +176,52 @@ describe("InvoiceForm product selectors", () => {
     expect(screen.getByLabelText("Tên khách hàng")).toHaveValue("")
   })
 
-  it("loads an existing invoice and saves it through PATCH", async () => {
+  it("updates through the POST fallback when PATCH receives an HTML response", async () => {
+    const invoice = {
+      id: "invoice-1",
+      invoiceNumber: "HD-20082026-0001",
+      customerName: "Khách cũ",
+      phone: "0901234567",
+      address: "Hà Nội",
+      warehouse: null,
+      paymentMethod: "BANK_TRANSFER",
+      shippingMethod: "FREE",
+      shippingFee: 0,
+      subtotal: 242000,
+      discountType: "PERCENTAGE",
+      discountValue: 0,
+      discountAmount: 0,
+      total: 242000,
+      note: null,
+      issueInvoice: false,
+      companyName: null,
+      invoiceAddress: null,
+      invoiceEmail: null,
+      status: "CONFIRMED",
+      createdAt: "2026-08-20T00:00:00.000Z",
+      items: [{ id: "item-1", productId: "tao-700", productName: "Rượu táo mèo", volume: "700 ml", concentration: "25", unitPrice: 242000, quantity: 1, lineTotal: 242000 }],
+    }
+    fetchMock.mockImplementation((url: string, options?: RequestInit) => {
+      if (url === "/api/invoices/invoice-1" && options?.method === "PATCH") return Promise.resolve(htmlResponse())
+      if (url === "/api/invoices/invoice-1?action=update" && options?.method === "POST") return Promise.resolve(response({ success: true, data: { invoice } }))
+      if (url === "/api/invoices/invoice-1") return Promise.resolve(response({ success: true, data: { invoice } }))
+      return Promise.resolve(response({ success: true, data: { products } }))
+    })
+
+    render(<InvoiceForm invoiceId="invoice-1" />)
+
+    expect(await screen.findByRole("heading", { name: "Sửa hóa đơn" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }))
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url, options]) => url === "/api/invoices/invoice-1?action=update" && options?.method === "POST")).toBe(true)
+      expect(fetchMock.mock.calls.some(([url, options]) => url === "/api/invoices/invoice-1" && options?.method === "PATCH")).toBe(false)
+    })
+    expect(await screen.findByText("Đã cập nhật")).toBeVisible()
+    expect(screen.queryByText(/Unexpected token/)).not.toBeInTheDocument()
+  })
+
+  it("loads an existing invoice and saves it through the POST fallback", async () => {
     const invoice = {
       id: "invoice-1",
       invoiceNumber: "HD-20082026-0001",
@@ -196,7 +250,7 @@ describe("InvoiceForm product selectors", () => {
       ],
     }
     fetchMock.mockImplementation((url: string, options?: RequestInit) => {
-      if (url === "/api/invoices/invoice-1" && options?.method === "PATCH") {
+      if (url === "/api/invoices/invoice-1?action=update" && options?.method === "POST") {
         return Promise.resolve(response({ success: true, data: { invoice: { ...invoice, customerName: "Khách mới" } } }))
       }
       if (url === "/api/invoices/invoice-1") return Promise.resolve(response({ success: true, data: { invoice } }))
@@ -213,7 +267,7 @@ describe("InvoiceForm product selectors", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }))
 
     await waitFor(() => {
-      const updateCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/invoices/invoice-1" && options?.method === "PATCH")
+      const updateCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/invoices/invoice-1?action=update" && options?.method === "POST")
       expect(updateCall).toBeDefined()
       expect(JSON.parse(updateCall?.[1]?.body as string)).toMatchObject({
         customerName: "Khách mới",
@@ -231,7 +285,7 @@ describe("InvoiceForm product selectors", () => {
     fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0987654321" } })
     expect(screen.queryByText("Đã cập nhật")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }))
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, options]) => url === "/api/invoices/invoice-1" && options?.method === "PATCH")).toHaveLength(2))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, options]) => url === "/api/invoices/invoice-1?action=update" && options?.method === "POST")).toHaveLength(2))
     fireEvent.keyDown(document, { key: "Escape", code: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
 

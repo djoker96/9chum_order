@@ -6,6 +6,8 @@ import { errorResponse, successResponse } from "@/server/http/api"
 import { assertApiRateLimit, assertSameOrigin } from "@/server/http/security"
 import { updateInvoiceSchema } from "@/server/validators/invoice.schema"
 
+type InvoiceRouteContext = { params: Promise<{ id: string }> }
+
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     await requireUser()
@@ -17,7 +19,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   }
 }
 
-export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+async function updateInvoiceRequest(request: NextRequest, context: InvoiceRouteContext) {
   try {
     assertSameOrigin(request)
     assertApiRateLimit(request, "invoice-update", 30)
@@ -28,6 +30,10 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   } catch (error) {
     return errorResponse(error)
   }
+}
+
+export async function PATCH(request: NextRequest, context: InvoiceRouteContext) {
+  return updateInvoiceRequest(request, context)
 }
 
 async function removeInvoice(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -47,7 +53,8 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   return removeInvoice(request, context)
 }
 
-// LiteSpeed blocks DELETE on production, so the UI uses this POST fallback.
-export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+// LiteSpeed blocks some non-POST methods on production, so the UI uses POST fallbacks.
+export async function POST(request: NextRequest, context: InvoiceRouteContext) {
+  if (request.nextUrl.searchParams.get("action") === "update") return updateInvoiceRequest(request, context)
   return removeInvoice(request, context)
 }

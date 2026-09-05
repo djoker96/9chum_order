@@ -65,6 +65,27 @@ describe("/api/invoices/:id admin mutations", () => {
     })
   })
 
+  it("updates an invoice through the POST fallback used by production", async () => {
+    const response = await POST(
+      new NextRequest("http://localhost:3000/api/invoices/invoice-1?action=update", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(validPayload),
+      }),
+      { params: Promise.resolve({ id: "invoice-1" }) },
+    )
+
+    expect(response.status).toBe(200)
+    expect(requireAdmin).toHaveBeenCalledOnce()
+    expect(updateInvoice).toHaveBeenCalledWith("invoice-1", {
+      ...validPayload,
+      shippingFee: 0,
+      discountType: "PERCENTAGE",
+      discountValue: 0,
+      invoiceInfo: undefined,
+    })
+  })
+
   it("permanently deletes an invoice through the admin-only endpoint", async () => {
     const response = await DELETE(
       new NextRequest("http://localhost:3000/api/invoices/invoice-1", { method: "DELETE" }),
