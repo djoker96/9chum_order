@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { calculateStatisticsDiscount } from "@/lib/statistics"
 import type { StatisticsRepository, StatisticsScope } from "@/server/statistics/statistics.service"
 
 function scopeWhere(scope: StatisticsScope): Prisma.InvoiceWhereInput {
@@ -18,9 +19,20 @@ export const statisticsRepository: StatisticsRepository = {
   async listConfirmedInvoices(range, scope) {
     const invoices = await prisma.invoice.findMany({
       where: { ...scopeWhere(scope), status: "CONFIRMED", createdAt: { gte: range.start, lt: range.end } },
-      select: { status: true, total: true, discountAmount: true, createdAt: true, createdById: true },
+      select: {
+        status: true,
+        total: true,
+        discountAmount: true,
+        createdAt: true,
+        createdById: true,
+        items: { select: { productName: true, lineTotal: true } },
+      },
     })
-    return invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total), discountAmount: Number(invoice.discountAmount) }))
+    return invoices.map(({ items, ...invoice }) => ({
+      ...invoice,
+      total: Number(invoice.total),
+      discountAmount: calculateStatisticsDiscount(Number(invoice.discountAmount), items.map((item) => ({ ...item, lineTotal: Number(item.lineTotal) }))),
+    }))
   },
 
   async listInvoices(range, scope, filters) {
@@ -46,6 +58,7 @@ export const statisticsRepository: StatisticsRepository = {
           phone: true,
           total: true,
           discountAmount: true,
+          items: { select: { productName: true, lineTotal: true } },
           status: true,
           createdAt: true,
           createdBy: { select: { id: true, name: true, email: true } },
@@ -56,6 +69,13 @@ export const statisticsRepository: StatisticsRepository = {
       }),
       prisma.invoice.count({ where }),
     ])
-    return { invoices: invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total), discountAmount: Number(invoice.discountAmount) })), total }
+    return {
+      invoices: invoices.map(({ items, ...invoice }) => ({
+        ...invoice,
+        total: Number(invoice.total),
+        discountAmount: calculateStatisticsDiscount(Number(invoice.discountAmount), items.map((item) => ({ ...item, lineTotal: Number(item.lineTotal) }))),
+      })),
+      total,
+    }
   },
 }

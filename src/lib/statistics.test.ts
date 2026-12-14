@@ -1,5 +1,63 @@
 import { describe, expect, it } from "vitest"
-import { aggregateStatistics, calculateCommission, getStatisticsRange, todayInVietnam } from "@/lib/statistics"
+import { aggregateStatistics, calculateCommission, calculateStatisticsDiscount, getStatisticsRange, todayInVietnam } from "@/lib/statistics"
+import { calculateInvoiceTotals } from "@/lib/money"
+
+describe("statistics discount exclusions", () => {
+  it.each([
+    "Bỗng nấu ăn 9Chum",
+    "BỖNG NẤU ĂN 9CHUM – 5 lít",
+    "bong nau an",
+    "Mộc Quế Hương",
+    "Rượu Mộc Quế Hương 9Chum – 1 lít",
+    "MOC QUE HUONG",
+    "Mộc Quế Hương".normalize("NFD"),
+  ])("excludes the discount for %s", (productName) => {
+    expect(calculateStatisticsDiscount(40_000, [{ productName, lineTotal: 400_000 }])).toBe(0)
+  })
+
+  it("keeps discounts for other products, including other Mộc and cinnamon products", () => {
+    expect(calculateStatisticsDiscount(40_000, [
+      { productName: "Mộc Lâm Tửu", lineTotal: 100_000 },
+      { productName: "Rượu quế", lineTotal: 100_000 },
+      { productName: "Rượu mơ 9Chum", lineTotal: 200_000 },
+    ])).toBe(40_000)
+  })
+
+  it.each([
+    { discountType: "PERCENTAGE" as const, discountValue: 10 },
+    { discountType: "AMOUNT" as const, discountValue: 40_000 },
+  ])("allocates a $discountType discount by merchandise value without including shipping", ({ discountType, discountValue }) => {
+    const totals = calculateInvoiceTotals([{ unitPrice: 300_000, quantity: 1 }, { unitPrice: 50_000, quantity: 2 }], 50_000, "DELIVERY_APP", discountType, discountValue)
+
+    expect(calculateStatisticsDiscount(totals.discountAmount, [
+      { productName: "Rượu mơ 9Chum", lineTotal: totals.lineTotals[0] },
+      { productName: "Bỗng nấu ăn 9Chum", lineTotal: totals.lineTotals[1] },
+    ])).toBe(30_000)
+    expect(totals.discountAmount).toBe(40_000)
+    expect(totals.total).toBe(410_000)
+  })
+
+  it("excludes both product groups in a mixed invoice", () => {
+    expect(calculateStatisticsDiscount(50_000, [
+      { productName: "Rượu mơ", lineTotal: 300_000 },
+      { productName: "Bỗng nấu ăn", lineTotal: 100_000 },
+      { productName: "Mộc Quế Hương", lineTotal: 100_000 },
+    ])).toBe(30_000)
+  })
+
+  it.each([
+    { discountAmount: 1, eligible: 1, excluded: 1, expected: 1 },
+    { discountAmount: 1, eligible: 1, excluded: 2, expected: 0 },
+    { discountAmount: 0, eligible: 100, excluded: 100, expected: 0 },
+    { discountAmount: 0, eligible: 0, excluded: 0, expected: 0 },
+    { discountAmount: 99_999_999_999_998, eligible: 50_000_000_000_000, excluded: 49_999_999_999_999, expected: 49_999_999_999_999 },
+  ])("rounds the eligible share of $discountAmount to $expected đồng", ({ discountAmount, eligible, excluded, expected }) => {
+    expect(calculateStatisticsDiscount(discountAmount, [
+      { productName: "Rượu mơ", lineTotal: eligible },
+      { productName: "Bỗng nấu ăn", lineTotal: excluded },
+    ])).toBe(expected)
+  })
+})
 
 describe("statistics periods", () => {
   it("uses the calendar date in Vietnam", () => {

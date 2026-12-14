@@ -48,6 +48,26 @@ export interface StatisticsSummary {
   invoiceCount: number
 }
 
+export interface StatisticsDiscountItem {
+  productName: string
+  lineTotal: number
+}
+
+export function calculateStatisticsDiscount(discountAmount: number, items: StatisticsDiscountItem[]): number {
+  let subtotal = 0
+  let eligibleSubtotal = 0
+  for (const item of items) {
+    subtotal += item.lineTotal
+    const name = item.productName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim()
+    if (!/(?:^| )(?:bong nau an|moc que huong)(?: |$)/.test(name)) eligibleSubtotal += item.lineTotal
+  }
+  if (subtotal === 0 || eligibleSubtotal === 0) return 0
+  if (eligibleSubtotal === subtotal) return discountAmount
+
+  // Round the eligible share once per invoice without losing precision on large amounts.
+  return Number((BigInt(discountAmount) * BigInt(eligibleSubtotal) + BigInt(Math.floor(subtotal / 2))) / BigInt(subtotal))
+}
+
 export function calculateCommission(total: number, discountAmount = 0): number {
   return Math.round(total * 0.1) - discountAmount
 }
