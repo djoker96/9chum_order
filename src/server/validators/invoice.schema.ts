@@ -3,6 +3,7 @@ import { WAREHOUSE_OPTIONS } from "@/types/domain"
 
 const invoiceInfoSchema = z.object({
   companyName: z.string().trim().min(1).max(200),
+  taxCode: z.string().trim().max(30).optional(),
   address: z.string().trim().min(1).max(500),
   email: z.string().trim().email().max(320),
 })

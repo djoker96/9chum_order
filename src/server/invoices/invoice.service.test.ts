@@ -87,6 +87,14 @@ describe("resolveInvoiceDraft", () => {
     expect(result).toMatchObject({ warehouse: "L7-22" })
   })
 
+  it("keeps tax codes as text and clears them when invoice issuance is disabled", () => {
+    const invoiceInfo = { companyName: "ABC", taxCode: "0012345678-001", address: "Hà Nội", email: "invoice@example.com" }
+
+    expect(resolveInvoiceDraft({ ...input, issueInvoice: true, invoiceInfo }, products).taxCode).toBe("0012345678-001")
+    expect(resolveInvoiceDraft({ ...input, invoiceInfo }, products).taxCode).toBeNull()
+    expect(resolveInvoiceDraft({ ...input, issueInvoice: true, invoiceInfo: { ...invoiceInfo, taxCode: "" } }, products).taxCode).toBeNull()
+  })
+
   it("rejects unavailable products instead of creating a partial invoice", () => {
     expect(() => resolveInvoiceDraft({ ...input, items: [{ productId: "missing", quantity: 1 }] }, products)).toThrow("Product không tồn tại hoặc đã ngừng bán")
   })
@@ -110,6 +118,7 @@ describe("resolveInvoiceDraft", () => {
       note: null,
       issueInvoice: false,
       companyName: null,
+      taxCode: "0012345678-001",
       invoiceAddress: null,
       invoiceEmail: null,
       status: "CONFIRMED",
@@ -119,6 +128,7 @@ describe("resolveInvoiceDraft", () => {
     })
 
     expect(result).toMatchObject({
+      taxCode: "0012345678-001",
       discountType: "PERCENTAGE",
       discountValue: 10,
       discountAmount: 30000,
@@ -193,6 +203,20 @@ describe("updateInvoice", () => {
           create: [expect.objectContaining({ productId: "product-1", productName: "Sản phẩm A", unitPrice: 150000, lineTotal: 300000 })],
         },
       }),
+    }))
+  })
+
+  it("persists an updated tax code and clears it when invoice issuance is disabled", async () => {
+    const invoiceInfo = { companyName: "ABC", taxCode: "0012345678-002", address: "Hà Nội", email: "invoice@example.com" }
+
+    await updateInvoice("invoice-1", { ...input, issueInvoice: true, invoiceInfo })
+    expect(prismaMocks.updateInvoice).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ taxCode: "0012345678-002" }),
+    }))
+
+    await updateInvoice("invoice-1", { ...input, issueInvoice: false, invoiceInfo })
+    expect(prismaMocks.updateInvoice).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ taxCode: null }),
     }))
   })
 })

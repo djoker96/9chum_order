@@ -100,6 +100,7 @@ export const InvoicePreview = forwardRef<HTMLElement, InvoicePreviewProps>(funct
         <section className="invoice-company relative z-10 mt-5 grid gap-1 rounded-md bg-[#fafafa] px-3 py-3 text-[13px]">
           <strong className="mb-0.5 text-[14px]">Thông tin xuất hóa đơn</strong>
           <span className="text-[#666666]">{invoice.companyName || "Chưa nhập"}</span>
+          {invoice.taxCode && <span className="text-[#666666]">Mã số thuế: {invoice.taxCode}</span>}
           <span className="text-[#666666]">{invoice.invoiceAddress || "Chưa nhập"}</span>
           <span className="text-[#666666]">{invoice.invoiceEmail || "Chưa nhập"}</span>
         </section>

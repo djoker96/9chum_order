@@ -40,6 +40,7 @@ describe("InvoiceForm product selectors", () => {
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock)
+    vi.stubGlobal("PointerEvent", MouseEvent)
     fetchMock.mockResolvedValue(response({
       success: true,
       data: { products },
@@ -138,10 +139,11 @@ describe("InvoiceForm product selectors", () => {
       discountAmount: 0,
       total: 242000,
       note: null,
-      issueInvoice: false,
-      companyName: null,
-      invoiceAddress: null,
-      invoiceEmail: null,
+      issueInvoice: true,
+      companyName: "ABC",
+      taxCode: "0012345678-001",
+      invoiceAddress: "Hà Nội",
+      invoiceEmail: "invoice@example.com",
       status: "CONFIRMED",
       createdAt: "2026-08-21T00:00:00.000Z",
       items: [{ id: "item-created", productId: "tao-700", productName: "Rượu táo mèo", volume: "700 ml", concentration: "25", unitPrice: 242000, quantity: 1, lineTotal: 242000 }],
@@ -164,16 +166,27 @@ describe("InvoiceForm product selectors", () => {
     chooseOption(within(productRow).getByRole("combobox", { name: "Tên sản phẩm" }), "Rượu táo mèo")
     chooseOption(within(productRow).getByRole("combobox", { name: "Thể tích" }), "700 ml")
     chooseOption(within(productRow).getByRole("combobox", { name: "Nồng độ" }), "25")
+    expect(screen.queryByLabelText("Mã số thuế")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("radio", { name: "Có" }))
+    fireEvent.change(screen.getByLabelText("Tên đơn vị"), { target: { value: "ABC" } })
+    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: "0012345678-001" } })
+    fireEvent.change(screen.getByLabelText("Địa chỉ xuất hóa đơn"), { target: { value: "Hà Nội" } })
+    fireEvent.change(screen.getByLabelText("Email xuất hóa đơn"), { target: { value: "invoice@example.com" } })
+    expect(screen.getByTestId("invoice-preview")).toHaveTextContent("Mã số thuế: 0012345678-001")
     fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }))
 
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByRole("heading", { name: "Tạo đơn hoàn tất" })).toBeVisible()
     expect(dialog).toHaveTextContent("HD-21082026-0001")
+    const createCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/invoices" && options?.method === "POST")
+    expect(JSON.parse(createCall?.[1]?.body as string).invoiceInfo.taxCode).toBe("0012345678-001")
     expect(within(dialog).getByRole("button", { name: "Xem chi tiết" })).toHaveAttribute("href", "/invoices/invoice-created")
     fireEvent.click(within(dialog).getByRole("button", { name: "Tạo đơn mới" }))
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.getByLabelText("Tên khách hàng")).toHaveValue("")
+    fireEvent.click(screen.getByRole("radio", { name: "Có" }))
+    expect(screen.getByLabelText("Mã số thuế")).toHaveValue("")
   })
 
   it("updates through the POST fallback when PATCH receives an HTML response", async () => {
@@ -238,10 +251,11 @@ describe("InvoiceForm product selectors", () => {
       discountAmount: 0,
       total: 280000,
       note: null,
-      issueInvoice: false,
-      companyName: null,
-      invoiceAddress: null,
-      invoiceEmail: null,
+      issueInvoice: true,
+      companyName: "ABC",
+      taxCode: "0012345678-001",
+      invoiceAddress: "Hà Nội",
+      invoiceEmail: "invoice@example.com",
       status: "CONFIRMED",
       createdAt: "2026-08-20T00:00:00.000Z",
       items: [
@@ -263,6 +277,8 @@ describe("InvoiceForm product selectors", () => {
     expect(screen.getByLabelText("Tên khách hàng")).toHaveValue("Khách cũ")
     expect(screen.getByTestId("invoice-preview")).toHaveTextContent("200.000đ")
     expect(screen.getByTestId("invoice-preview")).toHaveTextContent("Sản phẩm đã xóa")
+    expect(screen.getByLabelText("Mã số thuế")).toHaveValue("0012345678-001")
+    fireEvent.change(screen.getByLabelText("Mã số thuế"), { target: { value: "0012345678-002" } })
     fireEvent.change(screen.getByLabelText("Tên khách hàng"), { target: { value: "Khách mới" } })
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }))
 
@@ -271,6 +287,7 @@ describe("InvoiceForm product selectors", () => {
       expect(updateCall).toBeDefined()
       expect(JSON.parse(updateCall?.[1]?.body as string)).toMatchObject({
         customerName: "Khách mới",
+        invoiceInfo: expect.objectContaining({ taxCode: "0012345678-002" }),
         items: [{ productId: "tao-700", quantity: 1 }, { invoiceItemId: "item-2", quantity: 1 }],
       })
     })

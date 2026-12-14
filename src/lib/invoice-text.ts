@@ -26,6 +26,7 @@ export interface InvoiceOutputData {
   note?: string | null
   issueInvoice: boolean
   companyName?: string | null
+  taxCode?: string | null
   invoiceAddress?: string | null
   invoiceEmail?: string | null
   items: InvoiceOutputItem[]
@@ -72,7 +73,7 @@ export function buildInvoicePlainText(invoice: InvoiceOutputData): string {
     ...(invoice.shippingMethod !== "FREE" && invoice.shippingFee > 0 ? [`Phí ship: ${formatVnd(invoice.shippingFee)}`] : []),
   ]
   const companyLines = invoice.issueInvoice
-    ? ["", "Thông tin xuất hóa đơn:", `Tên đơn vị: ${invoice.companyName ?? ""}`, `Địa chỉ: ${invoice.invoiceAddress ?? ""}`, `Email: ${invoice.invoiceEmail ?? ""}`]
+    ? ["", "Thông tin xuất hóa đơn:", `Tên đơn vị: ${invoice.companyName ?? ""}`, ...(invoice.taxCode ? [`Mã số thuế: ${invoice.taxCode}`] : []), `Địa chỉ: ${invoice.invoiceAddress ?? ""}`, `Email: ${invoice.invoiceEmail ?? ""}`]
     : []
 
   return [

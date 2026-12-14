@@ -84,12 +84,19 @@ describe("invoice output helpers", () => {
       shippingFee: 0,
       issueInvoice: true,
       companyName: "ABC Company",
+      taxCode: "0012345678-001",
       invoiceAddress: "Hà Nội",
       invoiceEmail: "invoice@example.com",
     })
 
     expect(text).toContain("Vận chuyển: Free ship")
     expect(text).toContain("Tên đơn vị: ABC Company")
+    expect(text).toContain("Mã số thuế: 0012345678-001")
+  })
+
+  it("omits the tax code when absent or invoice issuance is disabled", () => {
+    expect(buildInvoicePlainText({ ...invoice, issueInvoice: true })).not.toContain("Mã số thuế")
+    expect(buildInvoicePlainText({ ...invoice, taxCode: "0012345678-001" })).not.toContain("Mã số thuế")
   })
 
   it("includes the selected discount method, value, and deducted amount", () => {

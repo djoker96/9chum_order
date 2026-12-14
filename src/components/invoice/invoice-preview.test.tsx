@@ -20,6 +20,7 @@ const invoice: InvoiceOutputData = {
   note: "Giao giờ hành chính",
   issueInvoice: true,
   companyName: "CTCP 9CHUM",
+  taxCode: "0012345678-001",
   invoiceAddress: "Hà Nội",
   invoiceEmail: "ketoan@9chum.vn",
   items: [{ productName: "Rượu mơ rừng", volume: "3 lít", concentration: "25%", quantity: 2, unitPrice: 150_000, lineTotal: 300_000 }],
@@ -33,6 +34,7 @@ describe("InvoicePreview", () => {
     expect(screen.getByText("HD-12082026-0001")).toBeVisible()
     expect(screen.getByText("2 x Rượu mơ rừng")).toBeVisible()
     expect(screen.getByText("3 lít - 25 độ")).toBeVisible()
+    expect(screen.getByText("Mã số thuế: 0012345678-001")).toBeVisible()
 
     const summary = screen.getByTestId("invoice-preview").querySelector(".invoice-summary")
     expect(summary).not.toBeNull()
@@ -49,6 +51,13 @@ describe("InvoicePreview", () => {
     render(<InvoicePreview invoice={{ ...invoice, invoiceNumber: undefined }} />)
 
     expect(screen.getByText("—")).toBeVisible()
+  })
+
+  it("keeps older invoices without a tax code readable", () => {
+    render(<InvoicePreview invoice={{ ...invoice, taxCode: null }} />)
+
+    expect(screen.getByText("Thông tin xuất hóa đơn")).toBeVisible()
+    expect(screen.getByTestId("invoice-preview")).not.toHaveTextContent("Mã số thuế")
   })
 
   it("renders the payment QR and fixed transfer details only for bank transfers", () => {
@@ -72,5 +81,6 @@ describe("InvoicePreview", () => {
     expect(preview).not.toHaveTextContent("Phí ship")
     expect(preview).not.toHaveTextContent("Xuất kho")
     expect(preview).not.toHaveTextContent("Thông tin xuất hóa đơn")
+    expect(preview).not.toHaveTextContent("Mã số thuế")
   })
 })

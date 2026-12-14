@@ -56,7 +56,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
   const [discountValue, setDiscountValue] = useState(0)
   const [note, setNote] = useState("")
   const [issueInvoice, setIssueInvoice] = useState(false)
-  const [invoiceInfo, setInvoiceInfo] = useState({ companyName: "", address: "", email: "" })
+  const [invoiceInfo, setInvoiceInfo] = useState({ companyName: "", taxCode: "", address: "", email: "" })
   const [invoiceNumber, setInvoiceNumber] = useState<string>()
   const [createdInvoice, setCreatedInvoice] = useState<InvoiceRecord | null>(null)
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false)
@@ -101,7 +101,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
             setDiscountValue(invoice.discountValue)
             setNote(invoice.note ?? "")
             setIssueInvoice(invoice.issueInvoice)
-            setInvoiceInfo({ companyName: invoice.companyName ?? "", address: invoice.invoiceAddress ?? "", email: invoice.invoiceEmail ?? "" })
+            setInvoiceInfo({ companyName: invoice.companyName ?? "", taxCode: invoice.taxCode ?? "", address: invoice.invoiceAddress ?? "", email: invoice.invoiceEmail ?? "" })
             setInvoiceNumber(invoice.invoiceNumber)
           }
         }
@@ -156,6 +156,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
       note,
       issueInvoice,
       companyName: issueInvoice ? invoiceInfo.companyName : null,
+      taxCode: issueInvoice ? invoiceInfo.taxCode : null,
       invoiceAddress: issueInvoice ? invoiceInfo.address : null,
       invoiceEmail: issueInvoice ? invoiceInfo.email : null,
       items: outputItems,
@@ -233,7 +234,7 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
     setDiscountValue(0)
     setNote("")
     setIssueInvoice(false)
-    setInvoiceInfo({ companyName: "", address: "", email: "" })
+    setInvoiceInfo({ companyName: "", taxCode: "", address: "", email: "" })
     setInvoiceNumber(undefined)
     setCreatedInvoice(null)
     setIsSuccessModalOpen(false)
@@ -329,7 +330,19 @@ export function InvoiceForm({ invoiceId }: InvoiceFormProps = {}) {
             </fieldset>
 
             <div className="space-y-2"><Label htmlFor="note">Ghi chú</Label><Textarea id="note" value={note} onChange={(event) => setNote(event.target.value)} rows={2} /></div>
-            <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-1 text-sm font-medium">Xuất hóa đơn</legend><RadioGroup className="flex flex-wrap gap-x-5 gap-y-3" value={issueInvoice ? "YES" : "NO"} onValueChange={(value) => setIssueInvoice(value === "YES")}><label className="flex items-center gap-2 text-sm"><RadioGroupItem value="NO" /><span>Không</span></label><label className="flex items-center gap-2 text-sm"><RadioGroupItem value="YES" /><span>Có</span></label></RadioGroup>{issueInvoice && <div className="mt-3 grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="company-name">Tên đơn vị</Label><Input className="h-9" id="company-name" value={invoiceInfo.companyName} onChange={(event) => setInvoiceInfo((current) => ({ ...current, companyName: event.target.value }))} /></div><div className="space-y-2"><Label htmlFor="invoice-address">Địa chỉ xuất hóa đơn</Label><Input className="h-9" id="invoice-address" value={invoiceInfo.address} onChange={(event) => setInvoiceInfo((current) => ({ ...current, address: event.target.value }))} /></div><div className="space-y-2 sm:col-span-2"><Label htmlFor="invoice-email">Email xuất hóa đơn</Label><Input className="h-9" id="invoice-email" type="email" value={invoiceInfo.email} onChange={(event) => setInvoiceInfo((current) => ({ ...current, email: event.target.value }))} /></div></div>}</fieldset>
+            <fieldset className="space-y-3 rounded-lg border p-4">
+              <legend className="px-1 text-sm font-medium">Xuất hóa đơn</legend>
+              <RadioGroup className="flex flex-wrap gap-x-5 gap-y-3" value={issueInvoice ? "YES" : "NO"} onValueChange={(value) => setIssueInvoice(value === "YES")}>
+                <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="NO" /><span>Không</span></label>
+                <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="YES" /><span>Có</span></label>
+              </RadioGroup>
+              {issueInvoice && <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2"><Label htmlFor="company-name">Tên đơn vị</Label><Input className="h-9" id="company-name" value={invoiceInfo.companyName} onChange={(event) => setInvoiceInfo((current) => ({ ...current, companyName: event.target.value }))} /></div>
+                <div className="space-y-2"><Label htmlFor="tax-code">Mã số thuế</Label><Input className="h-9" id="tax-code" type="text" maxLength={30} value={invoiceInfo.taxCode} onChange={(event) => setInvoiceInfo((current) => ({ ...current, taxCode: event.target.value }))} /></div>
+                <div className="space-y-2"><Label htmlFor="invoice-address">Địa chỉ xuất hóa đơn</Label><Input className="h-9" id="invoice-address" value={invoiceInfo.address} onChange={(event) => setInvoiceInfo((current) => ({ ...current, address: event.target.value }))} /></div>
+                <div className="space-y-2"><Label htmlFor="invoice-email">Email xuất hóa đơn</Label><Input className="h-9" id="invoice-email" type="email" value={invoiceInfo.email} onChange={(event) => setInvoiceInfo((current) => ({ ...current, email: event.target.value }))} /></div>
+              </div>}
+            </fieldset>
 
             {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
             <div className="flex flex-wrap items-center gap-2"><Button className="h-10" type="button" onClick={() => void submitInvoice()} disabled={isSubmitting || isLoadingProducts}>{isSubmitting ? "Đang lưu..." : invoiceId ? "Lưu thay đổi" : "Tạo hóa đơn"}</Button>{isSaved && !invoiceId && <Button className="h-10" variant="outline" type="button" onClick={resetForm}>Tạo đơn mới</Button>}</div>

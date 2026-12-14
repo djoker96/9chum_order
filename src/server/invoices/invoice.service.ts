@@ -41,6 +41,7 @@ export interface ResolvedInvoiceDraft {
   note: string | null
   issueInvoice: boolean
   companyName: string | null
+  taxCode: string | null
   invoiceAddress: string | null
   invoiceEmail: string | null
   items: InvoiceDraftItem[]
@@ -109,6 +110,7 @@ export function resolveInvoiceDraft(input: CreateInvoiceInput, products: Invoice
     note: input.note || null,
     issueInvoice: input.issueInvoice,
     companyName: invoiceInfo?.companyName ?? null,
+    taxCode: invoiceInfo?.taxCode || null,
     invoiceAddress: invoiceInfo?.address ?? null,
     invoiceEmail: invoiceInfo?.email ?? null,
     items,
@@ -158,6 +160,7 @@ function invoiceDataFromDraft(draft: ResolvedInvoiceDraft) {
     note: draft.note,
     issueInvoice: draft.issueInvoice,
     companyName: draft.companyName,
+    taxCode: draft.taxCode,
     invoiceAddress: draft.invoiceAddress,
     invoiceEmail: draft.invoiceEmail,
   }
@@ -261,6 +264,7 @@ export function serializeInvoice(invoice: {
   note: string | null
   issueInvoice: boolean
   companyName: string | null
+  taxCode: string | null
   invoiceAddress: string | null
   invoiceEmail: string | null
   status: string

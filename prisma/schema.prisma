@@ -121,6 +121,7 @@ model Invoice {
   note           String?
   issueInvoice   Boolean        @default(false) @map("issue_invoice")
   companyName    String?        @map("company_name")
+  taxCode        String?        @map("tax_code")
   invoiceAddress String?        @map("invoice_address")
   invoiceEmail   String?        @map("invoice_email")
   status         InvoiceStatus  @default(CONFIRMED)

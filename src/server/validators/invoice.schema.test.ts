@@ -95,6 +95,7 @@ describe("createInvoiceSchema", () => {
       issueInvoice: false,
       invoiceInfo: {
         companyName: "Should be removed",
+        taxCode: "0012345678-001",
         address: "Hà Nội",
         email: "invoice@example.com",
       },
@@ -124,5 +125,15 @@ describe("createInvoiceSchema", () => {
 
     expect(update.items).toEqual([{ invoiceItemId: "invoice-item-1", quantity: 1 }])
     expect(createInvoiceSchema.safeParse({ ...validInput, items: update.items }).success).toBe(false)
+  })
+
+  it.each([createInvoiceSchema, updateInvoiceSchema])("accepts optional tax codes and trims whitespace for create and update", (schema) => {
+    const invoiceInfo = { companyName: "ABC", address: "Hà Nội", email: "invoice@example.com" }
+    const payload = { ...validInput, issueInvoice: true, invoiceInfo }
+
+    expect(schema.parse(payload).invoiceInfo?.taxCode).toBeUndefined()
+    expect(schema.parse({ ...payload, invoiceInfo: { ...invoiceInfo, taxCode: " 0012345678-001 " } }).invoiceInfo?.taxCode).toBe("0012345678-001")
+    expect(schema.parse({ ...payload, invoiceInfo: { ...invoiceInfo, taxCode: " " } }).invoiceInfo?.taxCode).toBe("")
+    expect(schema.safeParse({ ...payload, invoiceInfo: { ...invoiceInfo, taxCode: "0".repeat(31) } }).success).toBe(false)
   })
 })
