@@ -37,6 +37,7 @@ export interface StatisticsBucketResult {
   key: string
   label: string
   revenue: number
+  discountAmount: number
   commission: number
   invoiceCount: number
 }
@@ -97,7 +98,7 @@ export function aggregateStatistics(invoices: StatisticsInvoice[], range: Statis
   summary: StatisticsSummary
   buckets: StatisticsBucketResult[]
 } {
-  const buckets = range.buckets.map(({ key, label }) => ({ key, label, revenue: 0, commission: 0, invoiceCount: 0 }))
+  const buckets = range.buckets.map(({ key, label }) => ({ key, label, revenue: 0, discountAmount: 0, commission: 0, invoiceCount: 0 }))
   const bucketIndexes = new Map(buckets.map((bucket, index) => [bucket.key, index]))
   const summary = { revenue: 0, commission: 0, invoiceCount: 0 }
 
@@ -108,6 +109,7 @@ export function aggregateStatistics(invoices: StatisticsInvoice[], range: Statis
     const commission = calculateCommission(invoice.total, invoice.discountAmount)
     const bucket = buckets[bucketIndex]
     bucket.revenue += invoice.total
+    bucket.discountAmount += invoice.discountAmount
     bucket.commission += commission
     bucket.invoiceCount += 1
     summary.revenue += invoice.total

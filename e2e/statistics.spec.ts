@@ -7,8 +7,8 @@ const statistics = {
   period: { type: "month", date: "2026-08-01", label: "Tháng 08/2026", start: "2026-07-31T17:00:00.000Z", end: "2026-08-31T17:00:00.000Z" },
   summary: { revenue: 600_000, commission: -10_000, invoiceCount: 2 },
   buckets: [
-    { key: "2026-08-01", label: "01/08", revenue: 500_000, commission: -20_000, invoiceCount: 1 },
-    { key: "2026-08-02", label: "02/08", revenue: 100_000, commission: 10_000, invoiceCount: 1 },
+    { key: "2026-08-01", label: "01/08", revenue: 500_000, discountAmount: 70_000, commission: -20_000, invoiceCount: 1 },
+    { key: "2026-08-02", label: "02/08", revenue: 100_000, discountAmount: 0, commission: 10_000, invoiceCount: 1 },
   ],
   staff: [staff],
   staffSummary: [{ ...staff, revenue: 600_000, commission: -10_000, invoiceCount: 2 }],
@@ -34,7 +34,11 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 
       await page.goto("/statistics")
 
-      await expect(page.getByRole("columnheader", { name: "Giảm giá", exact: true })).toBeVisible()
+      await expect(page.getByRole("columnheader", { name: "Giảm giá", exact: true })).toHaveCount(2)
+      const timeTable = page.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Mốc", exact: true }) })
+      await expect(timeTable.getByRole("columnheader")).toHaveText(["Mốc", "Doanh thu", "Giảm giá", "Hoa hồng"])
+      await expect(timeTable.getByRole("row").filter({ hasText: "01/08" }).getByRole("cell").nth(2)).toHaveText("70.000đ")
+      await expect(timeTable.getByRole("row").filter({ hasText: "02/08" }).getByRole("cell").nth(2)).toHaveText("0đ")
       for (const [invoiceNumber, discount] of [["HD-1", "70.000đ"], ["HD-2", "0đ"], ["HD-3", "50.000đ"]]) {
         const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: invoiceNumber, exact: true }) })
         await expect(row.getByRole("cell").nth(4)).toHaveText(discount)

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { StatisticsDashboard } from "@/components/statistics/statistics-dashboard"
 
 const buckets = [
-  { key: "2026-08-01", label: "01/08", revenue: 1_000_000, commission: 100_000, invoiceCount: 1 },
-  { key: "2026-08-02", label: "02/08", revenue: 0, commission: 0, invoiceCount: 0 },
+  { key: "2026-08-01", label: "01/08", revenue: 1_000_000, discountAmount: 0, commission: 100_000, invoiceCount: 1 },
+  { key: "2026-08-02", label: "02/08", revenue: 0, discountAmount: 0, commission: 0, invoiceCount: 0 },
 ]
 
 const statisticsResponse = {
@@ -77,6 +77,22 @@ describe("StatisticsDashboard", () => {
     expect(screen.queryByRole("heading", { name: "Số lượng hóa đơn" })).not.toBeInTheDocument()
     expect(container.querySelector("title")).toHaveTextContent("01/08 – Doanh thu: 1.000.000đ")
     expect(Array.from(container.querySelectorAll('text[data-axis="y"]')).some((node) => node.textContent === "1.000.000đ")).toBe(true)
+  })
+
+  it("shows total discounts between revenue and commission for each time bucket, including zero", async () => {
+    fetchMock.mockResolvedValue(response({
+      ...statisticsResponse,
+      data: { ...statisticsResponse.data, buckets: [{ ...buckets[0], discountAmount: 70_000, commission: 30_000 }, buckets[1]] },
+    }))
+
+    render(<StatisticsDashboard />)
+    await flushLoad()
+
+    const table = screen.getByRole("columnheader", { name: /^Mốc$/ }).closest("table")!
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Mốc", "Doanh thu", "Giảm giá", "Hoa hồng"])
+    const rows = within(table).getAllByRole("row")
+    expect(within(rows[1]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["01/08", "1.000.000đ", "70.000đ", "30.000đ"])
+    expect(within(rows[2]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["02/08", "0đ", "0đ", "0đ"])
   })
 
   it.each([

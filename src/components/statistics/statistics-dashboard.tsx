@@ -169,8 +169,8 @@ export function StatisticsDashboard() {
               <CardContent className="grid gap-5 p-4 sm:p-6">
                 <BarChart ariaLabel="Biểu đồ doanh thu và hoa hồng" buckets={result.buckets} series={[{ key: "revenue", label: "Doanh thu", color: "var(--primary)" }, { key: "commission", label: "Hoa hồng", color: "#10b981" }]} />
                 <Table>
-                  <TableHeader><TableRow><TableHead>Mốc</TableHead><TableHead className="text-right">Doanh thu</TableHead><TableHead className="text-right">Hoa hồng</TableHead></TableRow></TableHeader>
-                  <TableBody>{result.buckets.map((bucket) => <TableRow key={bucket.key}><TableCell>{bucket.label}</TableCell><TableCell className="text-right">{formatVnd(bucket.revenue)}</TableCell><TableCell className="text-right">{formatVnd(bucket.commission)}</TableCell></TableRow>)}</TableBody>
+                  <TableHeader><TableRow><TableHead>Mốc</TableHead><TableHead className="text-right">Doanh thu</TableHead><TableHead className="text-right">Giảm giá</TableHead><TableHead className="text-right">Hoa hồng</TableHead></TableRow></TableHeader>
+                  <TableBody>{result.buckets.map((bucket) => <TableRow key={bucket.key}><TableCell>{bucket.label}</TableCell><TableCell className="text-right">{formatVnd(bucket.revenue)}</TableCell><TableCell className="text-right">{formatVnd(bucket.discountAmount)}</TableCell><TableCell className="text-right">{formatVnd(bucket.commission)}</TableCell></TableRow>)}</TableBody>
                 </Table>
               </CardContent>
             </Card>

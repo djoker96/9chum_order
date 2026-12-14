@@ -70,9 +70,9 @@ describe("statistics aggregation", () => {
     ], range)
 
     expect(result.summary).toEqual({ revenue: 130, commission: 14, invoiceCount: 3 })
-    expect(result.buckets[0]).toMatchObject({ revenue: 30, commission: 4, invoiceCount: 2 })
-    expect(result.buckets[1]).toMatchObject({ revenue: 100, commission: 10, invoiceCount: 1 })
-    expect(result.buckets.slice(2).every((bucket) => bucket.revenue === 0 && bucket.commission === 0 && bucket.invoiceCount === 0)).toBe(true)
+    expect(result.buckets[0]).toMatchObject({ revenue: 30, discountAmount: 0, commission: 4, invoiceCount: 2 })
+    expect(result.buckets[1]).toMatchObject({ revenue: 100, discountAmount: 0, commission: 10, invoiceCount: 1 })
+    expect(result.buckets.slice(2).every((bucket) => bucket.revenue === 0 && bucket.discountAmount === 0 && bucket.commission === 0 && bucket.invoiceCount === 0)).toBe(true)
   })
 
   it("subtracts each confirmed invoice discount without changing revenue or counting cancelled and out-of-range invoices", () => {
@@ -85,24 +85,25 @@ describe("statistics aggregation", () => {
     ], getStatisticsRange("day", "2026-08-21"))
 
     expect(result.summary).toEqual({ revenue: 500_030, commission: -19_998, invoiceCount: 3 })
-    expect(result.buckets[0]).toMatchObject({ revenue: 30, commission: 2, invoiceCount: 2 })
-    expect(result.buckets[1]).toMatchObject({ revenue: 500_000, commission: -20_000, invoiceCount: 1 })
+    expect(result.buckets[0]).toMatchObject({ revenue: 30, discountAmount: 2, commission: 2, invoiceCount: 2 })
+    expect(result.buckets[1]).toMatchObject({ revenue: 500_000, discountAmount: 70_000, commission: -20_000, invoiceCount: 1 })
+    expect(result.buckets.reduce((sum, bucket) => sum + bucket.discountAmount, 0)).toBe(70_002)
     expect(result.buckets.reduce((sum, bucket) => sum + bucket.commission, 0)).toBe(result.summary.commission)
   })
 
   it("groups month, quarter and year data into the requested bucket units", () => {
     const month = aggregateStatistics([
-      { status: "CONFIRMED", total: 100, discountAmount: 0, createdAt: new Date("2024-02-28T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 100, discountAmount: 1, createdAt: new Date("2024-02-28T17:00:00.000Z") },
     ], getStatisticsRange("month", "2024-02-01"))
     const quarter = aggregateStatistics([
-      { status: "CONFIRMED", total: 200, discountAmount: 0, createdAt: new Date("2026-04-30T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 200, discountAmount: 2, createdAt: new Date("2026-04-30T17:00:00.000Z") },
     ], getStatisticsRange("quarter", "2026-05-01"))
     const year = aggregateStatistics([
-      { status: "CONFIRMED", total: 300, discountAmount: 0, createdAt: new Date("2026-11-30T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 300, discountAmount: 3, createdAt: new Date("2026-11-30T17:00:00.000Z") },
     ], getStatisticsRange("year", "2026-01-01"))
 
-    expect(month.buckets[28]).toMatchObject({ key: "2024-02-29", revenue: 100 })
-    expect(quarter.buckets[1]).toMatchObject({ key: "2026-05", revenue: 200 })
-    expect(year.buckets[11]).toMatchObject({ key: "2026-12", revenue: 300 })
+    expect(month.buckets[28]).toMatchObject({ key: "2024-02-29", revenue: 100, discountAmount: 1 })
+    expect(quarter.buckets[1]).toMatchObject({ key: "2026-05", revenue: 200, discountAmount: 2 })
+    expect(year.buckets[11]).toMatchObject({ key: "2026-12", revenue: 300, discountAmount: 3 })
   })
 })
