@@ -9,9 +9,8 @@ export default defineConfig({
     globals: true,
     include: ["test/integration/**/*.integration.test.ts"],
     pool: "forks",
-    poolOptions: {
-      forks: { singleFork: true },
-    },
+    maxWorkers: 1,
+    isolate: false,
     setupFiles: [path.resolve(__dirname, "test/integration/setup.ts")],
   },
 })

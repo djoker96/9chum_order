@@ -31,7 +31,9 @@ describe("Google Sheets client", () => {
       GOOGLE_CLIENT_EMAIL: "service-account@example.iam.gserviceaccount.com",
       GOOGLE_PRIVATE_KEY: "private-key",
     })
-    mocks.GoogleAuth.mockReturnValue({ auth: "service-account-auth" })
+    mocks.GoogleAuth.mockImplementation(function () {
+      return { auth: "service-account-auth" }
+    })
     mocks.sheets.mockReturnValue({ spreadsheets: { values: { get: mocks.valuesGet } } })
     mocks.valuesGet.mockResolvedValue({ data: { values: validValues } })
   })

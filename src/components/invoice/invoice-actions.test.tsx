@@ -55,12 +55,14 @@ describe("InvoiceActions export", () => {
     vi.clearAllMocks()
     mocks.toBlob.mockResolvedValue(new Blob(["PNG"], { type: "image/png" }))
     mocks.toPng.mockResolvedValue("data:image/png;base64,invoice")
-    mocks.jsPDF.mockImplementation(() => ({
-      addImage: mocks.addImage,
-      addPage: mocks.addPage,
-      internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
-      save: mocks.save,
-    }))
+    mocks.jsPDF.mockImplementation(function () {
+      return {
+        addImage: mocks.addImage,
+        addPage: mocks.addPage,
+        internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
+        save: mocks.save,
+      }
+    })
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined)
   })
 

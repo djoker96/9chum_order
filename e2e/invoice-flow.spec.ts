@@ -85,6 +85,33 @@ test.describe("invoice critical flow", () => {
     await productRow.getByLabel("Số lượng").fill("2")
   }
 
+  test("persists the tax code when creating and editing an invoice", async ({ page }) => {
+    await page.getByLabel("Tên khách hàng").fill(`E2E Tax Code ${Date.now()}`)
+    await page.getByLabel("Số điện thoại").fill("0900000005")
+    await page.getByLabel("Địa chỉ giao hàng").fill("Hà Nội")
+    await chooseProduct(page)
+    await page.getByRole("radio", { name: "Có", exact: true }).click()
+    await page.getByLabel("Tên đơn vị").fill("E2E Company")
+    await page.getByLabel("Mã số thuế").fill("0012345678-001")
+    await page.getByLabel("Địa chỉ xuất hóa đơn").fill("Hà Nội")
+    await page.getByLabel("Email xuất hóa đơn").fill("invoice@example.com")
+    await expect(page.getByTestId("invoice-preview")).toContainText("Mã số thuế: 0012345678-001")
+    await page.getByRole("button", { name: "Tạo hóa đơn" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Xem chi tiết" }).click()
+    await expect(page).toHaveURL(/\/invoices\/[^/]+$/)
+    await expect(page.getByTestId("invoice-preview")).toContainText("Mã số thuế: 0012345678-001")
+
+    await page.getByRole("link", { name: "Sửa hóa đơn" }).click()
+    await expect(page.getByLabel("Mã số thuế")).toHaveValue("0012345678-001")
+    await page.getByLabel("Mã số thuế").fill("0012345678-002")
+    await page.getByRole("button", { name: "Lưu thay đổi" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: "Xem chi tiết" }).click()
+    await expect(page).toHaveURL(/\/invoices\/[^/]+$/)
+    await expect(page.getByTestId("invoice-preview")).toContainText("Mã số thuế: 0012345678-002")
+    await page.reload()
+    await expect(page.getByTestId("invoice-preview")).toContainText("Mã số thuế: 0012345678-002")
+  })
+
   test("creates and reopens an invoice with a percentage discount", async ({ page }) => {
     const customerName = `E2E Percentage ${Date.now()}`
     await page.getByLabel("Tên khách hàng").fill(customerName)
