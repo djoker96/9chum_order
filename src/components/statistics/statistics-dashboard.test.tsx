@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { StatisticsDashboard } from "@/components/statistics/statistics-dashboard"
 
@@ -29,6 +29,7 @@ const statisticsResponse = {
       customerName: "Khách hàng A",
       phone: "0900000000",
       total: 1_000_000,
+      discountAmount: 0,
       status: "CONFIRMED",
       createdAt: "2026-08-01T03:00:00.000Z",
       createdBy: { id: "staff-1", name: "Nhân viên A", email: "staff@example.com" },
@@ -76,6 +77,59 @@ describe("StatisticsDashboard", () => {
     expect(screen.queryByRole("heading", { name: "Số lượng hóa đơn" })).not.toBeInTheDocument()
     expect(container.querySelector("title")).toHaveTextContent("01/08 – Doanh thu: 1.000.000đ")
     expect(Array.from(container.querySelectorAll('text[data-axis="y"]')).some((node) => node.textContent === "1.000.000đ")).toBe(true)
+  })
+
+  it.each([
+    { discountAmount: 0, expected: "0đ", status: "CONFIRMED" },
+    { discountAmount: 50_000, expected: "50.000đ", status: "CANCELLED" },
+  ])("shows $expected in the discount column for a $status invoice", async ({ discountAmount, expected, status }) => {
+    fetchMock.mockResolvedValue(response({
+      ...statisticsResponse,
+      data: { ...statisticsResponse.data, invoices: statisticsResponse.data.invoices.map((invoice) => ({ ...invoice, discountAmount, status })) },
+    }))
+
+    render(<StatisticsDashboard />)
+    await flushLoad()
+
+    const row = screen.getByRole("link", { name: "HD-1" }).closest("tr")!
+    const table = row.closest("table")!
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "Mã hóa đơn", "Khách hàng", "Người tạo", "Tổng tiền", "Giảm giá", "Trạng thái", "Ngày tạo",
+    ])
+    expect(within(row).getAllByRole("cell")[4]).toHaveTextContent(expected)
+  })
+
+  it("renders negative commission below zero with valid SVG bars and negative currency labels", async () => {
+    fetchMock.mockResolvedValue(response({
+      ...statisticsResponse,
+      data: {
+        ...statisticsResponse.data,
+        summary: { revenue: 500_000, commission: -20_000, invoiceCount: 1 },
+        buckets: [{ ...buckets[0], revenue: 500_000, commission: -20_000 }],
+        staffSummary: [{ ...statisticsResponse.data.staffSummary[0], revenue: 500_000, commission: -20_000 }],
+      },
+    }))
+
+    const { container } = render(<StatisticsDashboard />)
+    await flushLoad()
+
+    expect(screen.getAllByText("-20.000đ")).toHaveLength(4)
+    const zeroLine = container.querySelector('line[data-axis="zero"]')!
+    const baseline = Number(zeroLine.getAttribute("y1"))
+    const negativeBar = Array.from(container.querySelectorAll("rect")).find((bar) => bar.textContent?.includes("Hoa hồng: -20.000đ"))!
+    expect(baseline).toBeGreaterThan(16)
+    expect(baseline).toBeLessThan(206)
+    expect(Number(negativeBar.getAttribute("y"))).toBe(baseline)
+    expect(Number(negativeBar.getAttribute("height"))).toBeGreaterThan(0)
+    for (const bar of container.querySelectorAll("rect")) {
+      const y = Number(bar.getAttribute("y"))
+      const height = Number(bar.getAttribute("height"))
+      expect(Number.isFinite(y) && Number.isFinite(height)).toBe(true)
+      expect(height).toBeGreaterThanOrEqual(0)
+      expect(y).toBeGreaterThanOrEqual(16)
+      expect(y + height).toBeLessThanOrEqual(206)
+    }
+    expect(Array.from(container.querySelectorAll('text[data-axis="y"]')).some((node) => node.textContent === "-20.000đ")).toBe(true)
   })
 
   it("switches periods and uses native date or month inputs", async () => {

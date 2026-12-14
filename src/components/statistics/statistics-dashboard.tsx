@@ -26,6 +26,7 @@ interface StatisticsInvoiceData {
   customerName: string
   phone: string
   total: number
+  discountAmount: number
   status: "CONFIRMED" | "CANCELLED"
   createdAt: string
   createdBy: { id: string; name: string | null; email: string }
@@ -199,8 +200,8 @@ export function StatisticsDashboard() {
                 {!isLoading && result.invoices.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Chưa có hóa đơn phù hợp.</p>}
                 {result.invoices.length > 0 && (
                   <Table>
-                    <TableHeader><TableRow><TableHead>Mã hóa đơn</TableHead><TableHead>Khách hàng</TableHead><TableHead>Người tạo</TableHead><TableHead className="text-right">Tổng tiền</TableHead><TableHead>Trạng thái</TableHead><TableHead>Ngày tạo</TableHead></TableRow></TableHeader>
-                    <TableBody>{result.invoices.map((invoice) => <TableRow key={invoice.id}><TableCell><Link className="font-medium text-primary underline-offset-4 hover:underline" href={`/invoices/${invoice.id}`}>{invoice.invoiceNumber}</Link></TableCell><TableCell><div className="grid"><span>{invoice.customerName}</span><small className="text-muted-foreground">{invoice.phone}</small></div></TableCell><TableCell>{invoice.createdBy.name || invoice.createdBy.email}</TableCell><TableCell className="text-right font-medium">{formatVnd(invoice.total)}</TableCell><TableCell><Badge variant="outline" className={invoice.status === "CANCELLED" ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>{invoice.status === "CANCELLED" ? "Đã hủy" : "Đã xác nhận"}</Badge></TableCell><TableCell>{new Date(invoice.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</TableCell></TableRow>)}</TableBody>
+                    <TableHeader><TableRow><TableHead>Mã hóa đơn</TableHead><TableHead>Khách hàng</TableHead><TableHead>Người tạo</TableHead><TableHead className="text-right">Tổng tiền</TableHead><TableHead className="text-right">Giảm giá</TableHead><TableHead>Trạng thái</TableHead><TableHead>Ngày tạo</TableHead></TableRow></TableHeader>
+                    <TableBody>{result.invoices.map((invoice) => <TableRow key={invoice.id}><TableCell><Link className="font-medium text-primary underline-offset-4 hover:underline" href={`/invoices/${invoice.id}`}>{invoice.invoiceNumber}</Link></TableCell><TableCell><div className="grid"><span>{invoice.customerName}</span><small className="text-muted-foreground">{invoice.phone}</small></div></TableCell><TableCell>{invoice.createdBy.name || invoice.createdBy.email}</TableCell><TableCell className="text-right font-medium">{formatVnd(invoice.total)}</TableCell><TableCell className="text-right">{formatVnd(invoice.discountAmount)}</TableCell><TableCell><Badge variant="outline" className={invoice.status === "CANCELLED" ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-emerald-200 bg-emerald-50 text-emerald-700"}>{invoice.status === "CANCELLED" ? "Đã hủy" : "Đã xác nhận"}</Badge></TableCell><TableCell>{new Date(invoice.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</TableCell></TableRow>)}</TableBody>
                   </Table>
                 )}
                 {result.pagination.totalPages > 1 && <div className="mt-6 flex items-center justify-center gap-4"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Trước</Button><span className="text-sm text-muted-foreground">Trang {page} / {result.pagination.totalPages}</span><Button variant="outline" size="sm" disabled={page >= result.pagination.totalPages} onClick={() => setPage((current) => current + 1)}>Sau</Button></div>}
@@ -227,28 +228,33 @@ function BarChart({ ariaLabel, buckets, series }: {
   const chartHeight = 190
   const groupWidth = (width - 56) / Math.max(buckets.length, 1)
   const barWidth = Math.max(3, Math.min(18, groupWidth / (series.length + 1)))
-  const maxValue = Math.max(1, ...buckets.flatMap((bucket) => series.map(({ key }) => bucket[key])))
-  const baseline = chartHeight + 16
-  const axisTicks = Array.from({ length: 5 }, (_, index) => Math.round(maxValue * index / 4))
+  const values = buckets.flatMap((bucket) => series.map(({ key }) => bucket[key]))
+  const maxValue = Math.max(1, ...values)
+  const minValue = Math.min(0, ...values)
+  const chartBottom = chartHeight + 16
+  const yForValue = (value: number) => chartBottom - (value - minValue) / (maxValue - minValue) * chartHeight
+  const baseline = yForValue(0)
+  const axisTicks = [...new Set([0, ...Array.from({ length: 5 }, (_, index) => Math.round(minValue + (maxValue - minValue) * index / 4))])].sort((a, b) => a - b)
 
   return (
     <figure className="grid gap-3">
       <div className="flex flex-wrap gap-4" aria-hidden="true">{series.map((item) => <span key={item.key} className="flex items-center gap-2 text-xs text-muted-foreground"><span className="size-2.5 rounded-sm" style={{ background: item.color }} />{item.label}</span>)}</div>
       <div className="overflow-x-auto">
         <svg className="h-auto min-w-full" style={{ width }} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel}>
-          <line x1="44" y1="16" x2="44" y2={baseline} stroke="currentColor" opacity="0.15" />
+          <line x1="44" y1="16" x2="44" y2={chartBottom} stroke="currentColor" opacity="0.15" />
           {axisTicks.map((tick, index) => {
-            const y = baseline - (tick / maxValue) * chartHeight
+            const y = yForValue(tick)
             return <g key={`${tick}-${index}`}><line x1="44" y1={y} x2={width - 8} y2={y} stroke="currentColor" opacity="0.08" /><text data-axis="y" x="39" y={y + 3} textAnchor="end" fontSize="9" fill="currentColor" opacity="0.65">{formatVnd(tick)}</text></g>
           })}
-          <line x1="44" y1={baseline} x2={width - 8} y2={baseline} stroke="currentColor" opacity="0.15" />
+          <line data-axis="zero" x1="44" y1={baseline} x2={width - 8} y2={baseline} stroke="currentColor" opacity="0.15" />
           {buckets.map((bucket, bucketIndex) => {
             const x = 48 + bucketIndex * groupWidth
             return <g key={bucket.key}>{series.map((item, seriesIndex) => {
               const value = bucket[item.key]
-              const barHeight = value / maxValue * chartHeight
-              return <rect key={item.key} x={x + seriesIndex * barWidth} y={baseline - barHeight} width={barWidth * 0.8} height={barHeight} rx="2" fill={item.color}><title>{`${bucket.label} – ${item.label}: ${formatVnd(value)}`}</title></rect>
-            })}<text x={x + (series.length * barWidth) / 2} y={baseline + 34} textAnchor="middle" fontSize="9" fill="currentColor" opacity="0.65">{bucket.label}</text></g>
+              const y = yForValue(value)
+              const barHeight = Math.abs(y - baseline)
+              return <rect key={item.key} x={x + seriesIndex * barWidth} y={Math.min(y, baseline)} width={barWidth * 0.8} height={barHeight} rx="2" fill={item.color}><title>{`${bucket.label} – ${item.label}: ${formatVnd(value)}`}</title></rect>
+            })}<text x={x + (series.length * barWidth) / 2} y={chartBottom + 34} textAnchor="middle" fontSize="9" fill="currentColor" opacity="0.65">{bucket.label}</text></g>
           })}
         </svg>
       </div>

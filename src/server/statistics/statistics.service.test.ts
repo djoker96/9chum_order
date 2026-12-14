@@ -36,6 +36,7 @@ describe("statistics service", () => {
       listConfirmedInvoices: vi.fn(async () => [{
         status: "CONFIRMED" as const,
         total: 105,
+        discountAmount: 0,
         createdAt: new Date("2026-08-04T03:00:00.000Z"),
         createdById: "staff-2",
       }]),
@@ -50,6 +51,25 @@ describe("statistics service", () => {
       { id: "staff-1", email: "staff@example.com", name: "Staff One", isActive: true, revenue: 0, commission: 0, invoiceCount: 0 },
       { id: "staff-2", email: "old@example.com", name: "Former Staff", isActive: false, revenue: 105, commission: 11, invoiceCount: 1 },
     ])
+  })
+
+  it("keeps overall, time bucket, and staff commissions consistent after discounts, including negative amounts", async () => {
+    const repository = makeRepository({
+      listConfirmedInvoices: vi.fn(async () => [
+        { status: "CONFIRMED" as const, total: 500_000, discountAmount: 70_000, createdAt: new Date("2026-08-04T03:00:00.000Z"), createdById: "staff-1" },
+        { status: "CONFIRMED" as const, total: 950_000, discountAmount: 50_000, createdAt: new Date("2026-08-05T03:00:00.000Z"), createdById: "staff-2" },
+      ]),
+    })
+
+    const result = await getStatistics(query, adminUser, repository)
+
+    expect(result.summary).toEqual({ revenue: 1_450_000, commission: 25_000, invoiceCount: 2 })
+    expect(result.staffSummary[0]).toMatchObject({ id: "staff-1", revenue: 500_000, commission: -20_000, invoiceCount: 1 })
+    expect(result.staffSummary[1]).toMatchObject({ id: "staff-2", revenue: 950_000, commission: 45_000, invoiceCount: 1 })
+    expect(result.buckets[3]).toMatchObject({ commission: -20_000 })
+    expect(result.buckets[4]).toMatchObject({ commission: 45_000 })
+    expect(result.staffSummary.reduce((sum, staff) => sum + staff.commission, 0)).toBe(result.summary.commission)
+    expect(result.buckets.reduce((sum, bucket) => sum + bucket.commission, 0)).toBe(result.summary.commission)
   })
 
   it("allows an admin to select an inactive staff account", async () => {
@@ -83,6 +103,7 @@ describe("statistics service", () => {
           customerName: "Khách hàng",
           phone: "0900000000",
           total: 1_000,
+          discountAmount: 500,
           status: "CANCELLED" as const,
           createdAt: new Date("2026-08-04T03:00:00.000Z"),
           createdBy: { id: "staff-1", name: "Staff One", email: "staff@example.com" },
@@ -96,5 +117,6 @@ describe("statistics service", () => {
     expect(result.summary).toEqual({ revenue: 0, commission: 0, invoiceCount: 0 })
     expect(result.invoices).toHaveLength(1)
     expect(result.invoices[0]?.status).toBe("CANCELLED")
+    expect(result.invoices[0]?.discountAmount).toBe(500)
   })
 })

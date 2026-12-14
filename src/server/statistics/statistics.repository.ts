@@ -18,9 +18,9 @@ export const statisticsRepository: StatisticsRepository = {
   async listConfirmedInvoices(range, scope) {
     const invoices = await prisma.invoice.findMany({
       where: { ...scopeWhere(scope), status: "CONFIRMED", createdAt: { gte: range.start, lt: range.end } },
-      select: { status: true, total: true, createdAt: true, createdById: true },
+      select: { status: true, total: true, discountAmount: true, createdAt: true, createdById: true },
     })
-    return invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total) }))
+    return invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total), discountAmount: Number(invoice.discountAmount) }))
   },
 
   async listInvoices(range, scope, filters) {
@@ -45,6 +45,7 @@ export const statisticsRepository: StatisticsRepository = {
           customerName: true,
           phone: true,
           total: true,
+          discountAmount: true,
           status: true,
           createdAt: true,
           createdBy: { select: { id: true, name: true, email: true } },
@@ -55,6 +56,6 @@ export const statisticsRepository: StatisticsRepository = {
       }),
       prisma.invoice.count({ where }),
     ])
-    return { invoices: invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total) })), total }
+    return { invoices: invoices.map((invoice) => ({ ...invoice, total: Number(invoice.total), discountAmount: Number(invoice.discountAmount) })), total }
   },
 }

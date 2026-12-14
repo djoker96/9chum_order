@@ -29,6 +29,7 @@ export interface StatisticsRange {
 export interface StatisticsInvoice {
   status: "CONFIRMED" | "CANCELLED"
   total: number
+  discountAmount: number
   createdAt: Date
 }
 
@@ -46,8 +47,8 @@ export interface StatisticsSummary {
   invoiceCount: number
 }
 
-export function calculateCommission(total: number): number {
-  return Math.round(total * 0.1)
+export function calculateCommission(total: number, discountAmount = 0): number {
+  return Math.round(total * 0.1) - discountAmount
 }
 
 export function todayInVietnam(now = new Date()): string {
@@ -104,7 +105,7 @@ export function aggregateStatistics(invoices: StatisticsInvoice[], range: Statis
     if (invoice.status !== "CONFIRMED" || invoice.createdAt < range.start || invoice.createdAt >= range.end) continue
     const bucketIndex = bucketIndexes.get(invoiceBucketKey(range.period, invoice.createdAt))
     if (bucketIndex === undefined) continue
-    const commission = calculateCommission(invoice.total)
+    const commission = calculateCommission(invoice.total, invoice.discountAmount)
     const bucket = buckets[bucketIndex]
     bucket.revenue += invoice.total
     bucket.commission += commission

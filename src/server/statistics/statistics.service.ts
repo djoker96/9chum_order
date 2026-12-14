@@ -15,6 +15,7 @@ export type StatisticsScope = { staffId: string } | { allStaff: true }
 export interface ConfirmedInvoiceRecord {
   status: "CONFIRMED" | "CANCELLED"
   total: number
+  discountAmount: number
   createdAt: Date
   createdById: string
 }
@@ -25,6 +26,7 @@ export interface StatisticsInvoiceRecord {
   customerName: string
   phone: string
   total: number
+  discountAmount: number
   status: "CONFIRMED" | "CANCELLED"
   createdAt: Date
   createdBy: { id: string; name: string | null; email: string }
@@ -92,7 +94,7 @@ function summarizeStaff(staff: StaffStatisticsRecord[], invoices: ConfirmedInvoi
     const summary = totals.get(invoice.createdById)
     if (!summary) continue
     summary.revenue += invoice.total
-    summary.commission += calculateCommission(invoice.total)
+    summary.commission += calculateCommission(invoice.total, invoice.discountAmount)
     summary.invoiceCount += 1
   }
   return staff.map((account) => ({ ...account, ...totals.get(account.id)! }))

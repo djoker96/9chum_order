@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aggregateStatistics, getStatisticsRange, todayInVietnam } from "@/lib/statistics"
+import { aggregateStatistics, calculateCommission, getStatisticsRange, todayInVietnam } from "@/lib/statistics"
 
 describe("statistics periods", () => {
   it("uses the calendar date in Vietnam", () => {
@@ -49,13 +49,24 @@ describe("statistics periods", () => {
 })
 
 describe("statistics aggregation", () => {
+  it.each([
+    { label: "no discount", total: 1_000_000, discountAmount: 0, expected: 100_000 },
+    { label: "a fixed discount", total: 950_000, discountAmount: 50_000, expected: 45_000 },
+    { label: "a percentage discount converted to money", total: 900_000, discountAmount: 100_000, expected: -10_000 },
+    { label: "zero commission", total: 1_000_000, discountAmount: 100_000, expected: 0 },
+    { label: "negative commission", total: 500_000, discountAmount: 70_000, expected: -20_000 },
+    { label: "rounding before subtracting the discount", total: 15, discountAmount: 1, expected: 1 },
+  ])("calculates commission with $label", ({ total, discountAmount, expected }) => {
+    expect(calculateCommission(total, discountAmount)).toBe(expected)
+  })
+
   it("groups confirmed invoices and rounds commission per invoice", () => {
     const range = getStatisticsRange("day", "2026-08-21")
     const result = aggregateStatistics([
-      { status: "CONFIRMED", total: 15, createdAt: new Date("2026-08-20T17:05:00.000Z") },
-      { status: "CONFIRMED", total: 15, createdAt: new Date("2026-08-20T17:55:00.000Z") },
-      { status: "CONFIRMED", total: 100, createdAt: new Date("2026-08-20T18:05:00.000Z") },
-      { status: "CANCELLED", total: 1_000, createdAt: new Date("2026-08-20T18:15:00.000Z") },
+      { status: "CONFIRMED", total: 15, discountAmount: 0, createdAt: new Date("2026-08-20T17:05:00.000Z") },
+      { status: "CONFIRMED", total: 15, discountAmount: 0, createdAt: new Date("2026-08-20T17:55:00.000Z") },
+      { status: "CONFIRMED", total: 100, discountAmount: 0, createdAt: new Date("2026-08-20T18:05:00.000Z") },
+      { status: "CANCELLED", total: 1_000, discountAmount: 0, createdAt: new Date("2026-08-20T18:15:00.000Z") },
     ], range)
 
     expect(result.summary).toEqual({ revenue: 130, commission: 14, invoiceCount: 3 })
@@ -64,15 +75,30 @@ describe("statistics aggregation", () => {
     expect(result.buckets.slice(2).every((bucket) => bucket.revenue === 0 && bucket.commission === 0 && bucket.invoiceCount === 0)).toBe(true)
   })
 
+  it("subtracts each confirmed invoice discount without changing revenue or counting cancelled and out-of-range invoices", () => {
+    const result = aggregateStatistics([
+      { status: "CONFIRMED", total: 15, discountAmount: 1, createdAt: new Date("2026-08-20T17:05:00.000Z") },
+      { status: "CONFIRMED", total: 15, discountAmount: 1, createdAt: new Date("2026-08-20T17:55:00.000Z") },
+      { status: "CONFIRMED", total: 500_000, discountAmount: 70_000, createdAt: new Date("2026-08-20T18:05:00.000Z") },
+      { status: "CANCELLED", total: 1_000, discountAmount: 500, createdAt: new Date("2026-08-20T18:15:00.000Z") },
+      { status: "CONFIRMED", total: 1_000, discountAmount: 500, createdAt: new Date("2026-08-21T17:00:00.000Z") },
+    ], getStatisticsRange("day", "2026-08-21"))
+
+    expect(result.summary).toEqual({ revenue: 500_030, commission: -19_998, invoiceCount: 3 })
+    expect(result.buckets[0]).toMatchObject({ revenue: 30, commission: 2, invoiceCount: 2 })
+    expect(result.buckets[1]).toMatchObject({ revenue: 500_000, commission: -20_000, invoiceCount: 1 })
+    expect(result.buckets.reduce((sum, bucket) => sum + bucket.commission, 0)).toBe(result.summary.commission)
+  })
+
   it("groups month, quarter and year data into the requested bucket units", () => {
     const month = aggregateStatistics([
-      { status: "CONFIRMED", total: 100, createdAt: new Date("2024-02-28T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 100, discountAmount: 0, createdAt: new Date("2024-02-28T17:00:00.000Z") },
     ], getStatisticsRange("month", "2024-02-01"))
     const quarter = aggregateStatistics([
-      { status: "CONFIRMED", total: 200, createdAt: new Date("2026-04-30T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 200, discountAmount: 0, createdAt: new Date("2026-04-30T17:00:00.000Z") },
     ], getStatisticsRange("quarter", "2026-05-01"))
     const year = aggregateStatistics([
-      { status: "CONFIRMED", total: 300, createdAt: new Date("2026-11-30T17:00:00.000Z") },
+      { status: "CONFIRMED", total: 300, discountAmount: 0, createdAt: new Date("2026-11-30T17:00:00.000Z") },
     ], getStatisticsRange("year", "2026-01-01"))
 
     expect(month.buckets[28]).toMatchObject({ key: "2024-02-29", revenue: 100 })
